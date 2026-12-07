@@ -1,0 +1,2336 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>幻の名城 蘇る安土城 VR - 織田信長が築いた天正の奇跡</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0c0b0a;
+            font-family: 'Yu Mincho', 'Hiragino Mincho ProN', 'BIZ UDPMincho', 'Meiryo', serif;
+            color: #f5f0e6;
+        }
+        #webgl-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* HUD overlay */
+        #hud-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 24px;
+            transition: opacity 0.5s ease;
+        }
+
+        .hud-panel {
+            background: linear-gradient(135deg, rgba(20, 16, 12, 0.85) 0%, rgba(35, 28, 20, 0.75) 100%);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(212, 175, 55, 0.4);
+            border-radius: 12px;
+            box-shadow: 0 10px 35px rgba(0, 0, 0, 0.7), inset 0 0 15px rgba(212, 175, 55, 0.15);
+            pointer-events: auto;
+            color: #f7e7ce;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .title-group {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 12px 24px;
+        }
+        .crest-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: radial-gradient(circle, #fcd34d 0%, #d97706 60%, #78350f 100%);
+            border: 2px solid #fef08a;
+            box-shadow: 0 0 20px rgba(250, 204, 21, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #451a03;
+            font-weight: bold;
+        }
+        .title-text h1 {
+            font-size: 1.4rem;
+            letter-spacing: 4px;
+            background: linear-gradient(135deg, #fffbeb, #fef08a, #f59e0b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+        }
+        .title-text p {
+            font-size: 0.8rem;
+            color: #d1b894;
+            letter-spacing: 2px;
+            margin-top: 2px;
+        }
+
+        /* Environment / Time of Day Selector */
+        .env-selector {
+            display: flex;
+            gap: 8px;
+            padding: 8px 16px;
+        }
+        .env-btn {
+            background: rgba(30, 24, 18, 0.6);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            color: #e5d5b8;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.85rem;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .env-btn:hover {
+            background: rgba(212, 175, 55, 0.25);
+            border-color: #f59e0b;
+            color: #fff;
+            transform: translateY(-2px);
+        }
+        .env-btn.active {
+            background: linear-gradient(135deg, #b45309, #d97706);
+            border-color: #fef08a;
+            color: #fff;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.5);
+            font-weight: bold;
+        }
+
+        /* Bottom Controls and Location Warper */
+        .bottom-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        .locations-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px 18px;
+            justify-content: center;
+        }
+        .loc-btn {
+            background: rgba(25, 20, 15, 0.7);
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            color: #f3e8d2;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.85rem;
+            letter-spacing: 1px;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .loc-btn:hover {
+            background: rgba(212, 175, 55, 0.2);
+            border-color: #fbbf24;
+            color: #fff;
+        }
+        .loc-btn.active {
+            background: linear-gradient(135deg, #92400e, #b45309);
+            border-color: #fef08a;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
+            font-weight: bold;
+        }
+
+        .guide-and-audio-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .audio-toggle-btn {
+            background: rgba(20, 16, 12, 0.75);
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            color: #f3e8d2;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            pointer-events: auto;
+            transition: all 0.2s;
+        }
+        .audio-toggle-btn:hover {
+            background: rgba(212, 175, 55, 0.25);
+            border-color: #fbbf24;
+        }
+        .audio-toggle-btn.muted {
+            opacity: 0.6;
+            color: #9ca3af;
+            border-color: #6b7280;
+        }
+
+        .control-hints {
+            font-size: 0.8rem;
+            color: #d1b894;
+            padding: 8px 16px;
+            border-radius: 8px;
+            background: rgba(15, 12, 9, 0.75);
+            border: 1px solid rgba(212, 175, 55, 0.2);
+        }
+
+        /* History Commentary Modal / Side Card */
+        #spot-modal {
+            position: absolute;
+            top: 90px;
+            right: 24px;
+            width: 380px;
+            max-width: calc(100vw - 48px);
+            max-height: calc(100vh - 220px);
+            overflow-y: auto;
+            padding: 18px 22px;
+            opacity: 0;
+            transform: translateX(30px);
+            pointer-events: none;
+            transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 20;
+        }
+        #spot-modal.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateX(0);
+        }
+        .spot-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(212, 175, 55, 0.3);
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+        }
+        .spot-title {
+            font-size: 1.15rem;
+            color: #fef08a;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .spot-close-btn {
+            background: none;
+            border: none;
+            color: #d1b894;
+            font-size: 1.4rem;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .spot-close-btn:hover {
+            color: #fff;
+        }
+        .spot-quote {
+            font-style: italic;
+            background: rgba(0, 0, 0, 0.4);
+            border-left: 3px solid #d97706;
+            padding: 8px 12px;
+            margin-bottom: 10px;
+            font-size: 0.8rem;
+            color: #fef3c7;
+            border-radius: 0 6px 6px 0;
+            line-height: 1.5;
+        }
+        .spot-body {
+            font-size: 0.88rem;
+            line-height: 1.7;
+            color: #faebd7;
+            max-height: 200px;
+            overflow-y: auto;
+            padding-right: 6px;
+        }
+        .spot-body::-webkit-scrollbar {
+            width: 4px;
+        }
+        .spot-body::-webkit-scrollbar-thumb {
+            background: #b45309;
+            border-radius: 4px;
+        }
+        .spot-audio-speak-btn {
+            margin-top: 12px;
+            background: linear-gradient(135deg, #78350f, #b45309);
+            border: 1px solid #fcd34d;
+            color: #fff;
+            padding: 6px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.8rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+        .spot-audio-speak-btn:hover {
+            background: linear-gradient(135deg, #92400e, #d97706);
+            transform: scale(1.03);
+        }
+
+        /* Start Overlay Screen */
+        #start-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(30, 20, 10, 0.95) 0%, rgba(5, 5, 5, 0.98) 100%);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            transition: opacity 0.8s ease;
+        }
+        .start-modal {
+            max-width: 720px;
+            text-align: center;
+            background: linear-gradient(180deg, rgba(28, 22, 16, 0.9) 0%, rgba(15, 12, 8, 0.95) 100%);
+            border: 2px solid #d4af37;
+            box-shadow: 0 0 60px rgba(212, 175, 55, 0.3), inset 0 0 20px rgba(212, 175, 55, 0.15);
+            border-radius: 16px;
+            padding: 40px 32px;
+            color: #f7e7ce;
+        }
+        .start-crest {
+            width: 72px;
+            height: 72px;
+            margin: 0 auto 16px auto;
+            border-radius: 50%;
+            background: radial-gradient(circle, #fcd34d 0%, #d97706 60%, #78350f 100%);
+            border: 3px solid #fef08a;
+            box-shadow: 0 0 30px rgba(250, 204, 21, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 38px;
+            color: #451a03;
+        }
+        .start-modal h1 {
+            font-size: 2.2rem;
+            letter-spacing: 6px;
+            background: linear-gradient(135deg, #fffbeb, #fef08a, #f59e0b, #d97706);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+        }
+        .start-modal .subtitle {
+            font-size: 1.1rem;
+            color: #e5c07b;
+            letter-spacing: 3px;
+            margin-bottom: 24px;
+        }
+        .start-modal p {
+            font-size: 0.95rem;
+            line-height: 1.8;
+            color: #e5d5b8;
+            margin-bottom: 28px;
+            text-align: left;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 16px 20px;
+            border-radius: 8px;
+            border-left: 3px solid #d4af37;
+        }
+        .start-btn {
+            background: linear-gradient(135deg, #b45309 0%, #d97706 50%, #f59e0b 100%);
+            border: 2px solid #fef08a;
+            color: #fff;
+            font-family: inherit;
+            font-size: 1.2rem;
+            font-weight: bold;
+            padding: 14px 44px;
+            border-radius: 50px;
+            cursor: pointer;
+            letter-spacing: 3px;
+            box-shadow: 0 0 25px rgba(245, 158, 11, 0.6);
+            transition: all 0.3s ease;
+        }
+        .start-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 35px rgba(250, 204, 21, 0.9);
+            background: linear-gradient(135deg, #d97706 0%, #f59e0b 50%, #fef08a 100%);
+            color: #451a03;
+        }
+        .device-info {
+            margin-top: 24px;
+            font-size: 0.85rem;
+            color: #a89475;
+            letter-spacing: 1px;
+        }
+
+        /* Mobile virtual joystick */
+        #joystick-zone {
+            display: none;
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(212, 175, 55, 0.3);
+            z-index: 15;
+            touch-action: none;
+        }
+        #joystick-knob {
+            position: absolute;
+            top: 40px;
+            left: 40px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #f59e0b;
+            box-shadow: 0 0 15px rgba(245, 158, 11, 0.8);
+            pointer-events: none;
+        }
+
+        /* Crosshair */
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: rgba(254, 240, 138, 0.6);
+            border: 1px solid rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            z-index: 5;
+            transition: transform 0.2s, background-color 0.2s;
+        }
+        #crosshair.hovered {
+            background: #f59e0b;
+            transform: translate(-50%, -50%) scale(2.2);
+            box-shadow: 0 0 10px #fef08a;
+        }
+
+        /* VR Button customize */
+        #VRButton {
+            position: absolute !important;
+            bottom: 24px !important;
+            right: 24px !important;
+            background: linear-gradient(135deg, #b45309, #d97706) !important;
+            border: 2px solid #fef08a !important;
+            border-radius: 50px !important;
+            color: #ffffff !important;
+            font-family: inherit !important;
+            font-size: 0.95rem !important;
+            font-weight: bold !important;
+            letter-spacing: 2px !important;
+            padding: 10px 24px !important;
+            box-shadow: 0 0 25px rgba(245, 158, 11, 0.6) !important;
+            z-index: 50 !important;
+            transition: all 0.3s ease !important;
+        }
+        #VRButton:hover {
+            transform: scale(1.05) !important;
+            box-shadow: 0 0 35px rgba(250, 204, 21, 0.9) !important;
+        }
+        #VRButton[disabled], #VRButton:disabled {
+            opacity: 0.45 !important;
+            background: rgba(30, 25, 20, 0.7) !important;
+            border-color: rgba(212, 175, 55, 0.3) !important;
+            color: #d1b894 !important;
+            box-shadow: none !important;
+            font-size: 0.78rem !important;
+            padding: 6px 16px !important;
+            pointer-events: none !important;
+        }
+
+        @media (max-width: 768px) {
+            #hud-container { padding: 12px; }
+            .title-text h1 { font-size: 1.1rem; }
+            .env-selector { display: none; }
+            .control-hints { display: none; }
+            #joystick-zone { display: block; }
+        }
+    </style>
+    <!-- Three.js & WebXR addons via CDN -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <div id="crosshair"></div>
+
+    <!-- HUD Overlay -->
+    <div id="hud-container">
+        <!-- Top Bar -->
+        <div class="top-bar">
+            <div class="hud-panel title-group">
+                <div class="crest-icon">織</div>
+                <div class="title-text">
+                    <h1>幻の名城 蘇る安土城 VR</h1>
+                    <p>天正九年（1581年）信長公が魅せた天下の威光</p>
+                </div>
+            </div>
+
+            <div class="hud-panel env-selector">
+                <button class="env-btn active" id="btn-day" data-env="day">☀️ 昼景（天下晴雲）</button>
+                <button class="env-btn" id="btn-sunset" data-env="sunset">🌅 夕暮れ（琵琶湖落照）</button>
+                <button class="env-btn" id="btn-night" data-env="night">🏮 盆山（城郭ライトアップ）</button>
+            </div>
+        </div>
+
+        <!-- Bottom Controls -->
+        <div class="bottom-container">
+            <!-- Spots Bar -->
+            <div class="hud-panel locations-bar">
+                <button class="loc-btn active" data-loc="otemichi">🏯 ① 大手道登城口</button>
+                <button class="loc-btn" data-loc="kuroganemon">🛡️ ② 黒金門・巨石石垣</button>
+                <button class="loc-btn" data-loc="honmaru">👑 ③ 本丸御殿前・天主全景</button>
+                <button class="loc-btn" data-loc="interior1f">🖼️ ④ 天主1階 狩野派大広間</button>
+                <button class="loc-btn" data-loc="octagonal5f">⛩️ ⑤ 天主5階 朱塗り八角堂</button>
+                <button class="loc-btn" data-loc="top6f">✨ ⑥ 天主6階 黄金望楼回廊</button>
+                <button class="loc-btn" data-loc="aerial">🕊️ ⑦ 空中旋回・安土鳥瞰</button>
+            </div>
+
+            <div class="guide-and-audio-bar">
+                <button class="audio-toggle-btn" id="btn-audio-toggle">
+                    <span id="audio-icon">🔊</span> <span id="audio-text">時代音・雅楽（ON）</span>
+                </button>
+
+                <div class="control-hints">
+                    【操作】<strong>[W][A][S][D]</strong> 移動 | <strong>ドラッグ/視点移動</strong> | <strong>[Space]</strong> 浮上・ジャンプ | <strong>[E]</strong> スポット解説 | <strong>[VRゴーグル]</strong> 右下の「ENTER VR」
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Commentary Modal / Card -->
+    <div class="hud-panel" id="spot-modal">
+        <div class="spot-header">
+            <div class="spot-title" id="spot-modal-title">🏯 史跡解説</div>
+            <button class="spot-close-btn" id="spot-close-btn">&times;</button>
+        </div>
+        <div class="spot-quote" id="spot-modal-quote"></div>
+        <div class="spot-body" id="spot-modal-desc"></div>
+        <button class="spot-audio-speak-btn" id="spot-speak-btn">🗣️ 音声で聴く（ガイド朗読）</button>
+    </div>
+
+    <!-- Start Overlay Screen -->
+    <div id="start-overlay">
+        <div class="start-modal">
+            <div class="start-crest">織</div>
+            <h1>幻の名城 蘇る安土城 VR</h1>
+            <div class="subtitle">天正七年〜十年 織田信長が築いた至高の巨城</div>
+            <p>
+                天正四年（1576年）、織田信長公が琵琶湖畔の安土山に築いた「安土城」。<br>
+                外観五重・内部七階、五階に朱塗りの八角堂、最上階に総金箔の四角望楼を配した前代未聞の天主は、宣教師ルイス・フロイスをして「世界のいかなる建築にも劣らぬ」と絶賛せしめました。<br><br>
+                天正十年、本能寺の変直後に灰燼に帰し、わずか三年間しか存在しなかった「幻の名城」を、史実・発掘記録と復元研究に基づき現代のVR空間に完全復元しました。信長公が見た琵琶湖の絶景、豪壮な障壁画、そして日本初のライトアップ「盆山祭」の光景をご体感ください。
+            </p>
+            <button class="start-btn" id="btn-start">安土城へ登城する（音声を起動）</button>
+            <div class="device-info">
+                🎧 ヘッドフォン推奨 | 🥽 Meta Quest / PICO / WebXR対応 | 💻 PC・スマホ単体でもフル体験可能
+            </div>
+        </div>
+    </div>
+
+    <!-- Touch Joystick zone for Mobile -->
+    <div id="joystick-zone">
+        <div id="joystick-knob"></div>
+    </div>
+
+    <!-- WebGL Canvas -->
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- Main Logic -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { VRButton } from 'three/addons/webxr/VRButton.js';
+        import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+
+        /* -------------------------------------------------------------
+         * 1. 史実スポット解説データ (Historical Spots Data)
+         * ------------------------------------------------------------- */
+        const HISTORICAL_SPOTS = {
+            otemichi: {
+                title: "安土城 大手道（おおてみち）",
+                quote: "「城郭の通例たる屈曲した小径にあらず、幅四間（約8m）、直線にして壮麗なる石段なり」",
+                desc: "安土城最大の特徴の一つが、城下から山腹の黒金門まで一直線に伸びる幅約8メートルの直線大石段「大手道」です。通常の戦国城郭が敵の侵入を防ぐために通路を屈曲（虎口・折れ曲がり）させるのに対し、信長公は天皇・公家や使者を威風堂々と迎える「パレードロード（示威の道）」として設計しました。石段には伝道誉石や石仏、墓石なども転用され、宗教的権威をも己の城壁に組み込む信長の覇気を感じさせます。道の左右には羽柴秀吉邸、前田利家邸、徳川家康宿所などの重臣屋敷が立ち並びました。",
+                pos: [0, 4.0, 96],
+                lookAt: [0, 32, -15]
+            },
+            kuroganemon: {
+                title: "黒金門（くろがねもん）と巨石石垣",
+                quote: "「大手道を登りつめし所に、鉄鋲を打てる重厚なる巨門あり。左右には巨石を組みし石垣聳え立つ」",
+                desc: "大手道を登り切った要衝に構えられたのが「黒金門」です。天主のある主郭部（本丸）を守る鉄壁の城門であり、門の周囲には「蛇石（じゃいし）」と呼ばれる伝説の巨石をはじめ、当時の技術の粋を集めた荒々しい「野面積み（のづらづみ）」の大石垣が組まれています。穴太衆（あのうしゅう）と呼ばれる石工集団が信長の命によって築き上げたこの石垣群は、四百数十年を経た現在も安土山に力強く残り続けています。",
+                pos: [0, 18.5, 42],
+                lookAt: [0, 32, -15]
+            },
+            honmaru: {
+                title: "本丸御殿と天主全景（御幸の間）",
+                quote: "「宮殿の広間はいずれも黄金と銀、錦繍をもって飾られ、極めて優雅にして豪壮なり」― ルイス・フロイス",
+                desc: "天主の足元に広がる本丸には、天皇を迎えるために京都御所の清涼殿を模して建てられた「御幸御殿（行幸の間）」がありました。信長公自らは天主に居住し、本丸の最高格式の御殿を天皇のために用意したとされます。ここから仰ぎ見る安土城天主は、高さ約32メートル（石垣を含めると約46メートル）。黒漆と白漆喰の下層から、朱塗りの八角堂、黄金の望楼へと連なるその偉容は、戦国日本の天下統一の到達点そのものでした。",
+                pos: [0, 23.8, 22],
+                lookAt: [0, 38.0, -15]
+            },
+            interior1f: {
+                title: "天主1階・大広間（狩野永徳の障壁画）",
+                quote: "「絵師 狩野永徳をして、部屋ごとに古今の聖賢、龍虎、花鳥、山水を金箔の上に描かせ給う」―『信長公記』",
+                desc: "天主内部の各部屋は、当代最高峰の絵師・狩野永徳とその一門によって、まばゆい金箔の上に濃墨と極彩色で障壁画が描かれました。1階大広間には、天を翔ける金雲、力強い老松、猛虎や雄鷹が配され、訪れる武将や使節を圧倒しました。床には上質の畳が敷き詰められ、武骨な軍事要塞ではなく、天下人の儀礼と生活が融合した極上の芸術空間でした。",
+                pos: [0, 29.8, -15],
+                lookAt: [0, 29.8, -25]
+            },
+            octagonal5f: {
+                title: "天主5階・朱塗り八角堂（天円地方・極楽浄土）",
+                quote: "「五階は八角にして、柱はみな朱塗、金色の扉をめぐらし、天井には釈迦説法図を描く」",
+                desc: "安土城天主の最大の謎にして独創的な象徴が、この「五階八角堂」です。古代東洋の思想「天円地方（天は丸く、地は四角い）」を具現化したもので、四角い下層の上に八角堂（円の象徴）が載り、さらに最上階の四角望楼へと至ります。八角堂の柱は鮮やかな朱漆で塗られ、内陣には釈迦三尊や菩薩、十尊の極楽浄土図、外陣には金箔と地獄極楽の絵が配されました。信長は自らを神仏と宇宙の中心に位置づけようとしたと解釈されています。",
+                pos: [0, 52.8, -15],
+                lookAt: [4.0, 52.8, -14]
+            },
+            top6f: {
+                title: "天主6階・最上階黄金望楼と回廊",
+                quote: "「最上階は三間四方、内外ことごとく金箔をもって張りつめ、四方に高欄をめぐらす。琵琶湖四方の山河一望のもとにあり」",
+                desc: "最上階（6階）は、内外ともに総金箔で仕上げられた四角い望楼です。室内には中国古代の三皇五帝（伏羲、神農、黄帝、堯、舜）や儒教の聖人たちが描かれ、信長公が理想とする天下太平の治世が示されていました。四方に巡らされた朱塗りの高欄（回廊）に出ると、見渡す限りの琵琶湖の青海原、比良・比叡の峰々、そして活気に満ちた安土の城下町が360度の大パノラマで広がります。大棟の両端には黄金に輝く鯱が配されていました。",
+                pos: [0, 58.8, -10.5],
+                lookAt: [0, 52.0, 60]
+            },
+            aerial: {
+                title: "安土山・琵琶湖 鳥瞰遊覧",
+                quote: "「三方は湖水に囲まれ、宛ら水中に浮かべる要塞の如し」",
+                desc: "天正当時の安土城は、安土山（標高199m）が琵琶湖と内湖（大中の湖・伊庭内湖）に深く突き出た岬のような地形に位置していました。城の足元まで船が接岸でき、琵琶湖の水運を通じて京都や若狭、東国へと直結する交通と経済の要衝でもありました。信長公自らが造らせた巨大軍船「日本丸」もこの湖水に浮かび、水陸両面の鉄壁の城砦を誇っていました。",
+                pos: [55, 65, 115],
+                lookAt: [0, 26, -15]
+            }
+        };
+
+        /* -------------------------------------------------------------
+         * 2. プロシージャル・オーディオエンジン (Web Audio API)
+         * 尺八、琴、雅楽、松風、琵琶湖の波、篝火、足音を完全合成
+         * ------------------------------------------------------------- */
+        class AzuchiAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.isInitialized = false;
+                this.masterGain = null;
+                this.windGain = null;
+                this.lakeGain = null;
+                this.fireGain = null;
+                this.musicGain = null;
+                this.isMuted = false;
+                this.musicTimer = null;
+            }
+
+            init() {
+                if (this.isInitialized) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+
+                this.masterGain = this.ctx.createGain();
+                this.masterGain.gain.setValueAtTime(0.7, this.ctx.currentTime);
+                this.masterGain.connect(this.ctx.destination);
+
+                // 松風 (Wind sound)
+                this.initWind();
+                // 琵琶湖の波音 (Lake wave sound)
+                this.initLakeWaves();
+                // 篝火のパチパチ音 (Crackling fire)
+                this.initFire();
+                // 和楽器風アンビエント (Gagaku / Koto / Shakuhachi pentatonic generator)
+                this.initAmbientMusic();
+
+                this.isInitialized = true;
+            }
+
+            createNoiseBuffer(seconds) {
+                const bufferSize = this.ctx.sampleRate * seconds;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                return buffer;
+            }
+
+            initWind() {
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = this.createNoiseBuffer(5);
+                noise.loop = true;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(320, this.ctx.currentTime);
+                filter.Q.setValueAtTime(3.0, this.ctx.currentTime);
+
+                // LFO for gentle wind swell
+                const lfo = this.ctx.createOscillator();
+                lfo.frequency.setValueAtTime(0.12, this.ctx.currentTime);
+                const lfoGain = this.ctx.createGain();
+                lfoGain.gain.setValueAtTime(180, this.ctx.currentTime);
+                lfo.connect(lfoGain);
+                lfoGain.connect(filter.frequency);
+                lfo.start();
+
+                this.windGain = this.ctx.createGain();
+                this.windGain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+
+                noise.connect(filter);
+                filter.connect(this.windGain);
+                this.windGain.connect(this.masterGain);
+                noise.start();
+            }
+
+            initLakeWaves() {
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = this.createNoiseBuffer(6);
+                noise.loop = true;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(250, this.ctx.currentTime);
+
+                const lfo = this.ctx.createOscillator();
+                lfo.frequency.setValueAtTime(0.08, this.ctx.currentTime);
+                const lfoGain = this.ctx.createGain();
+                lfoGain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+
+                this.lakeGain = this.ctx.createGain();
+                this.lakeGain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+                lfo.connect(lfoGain);
+                lfoGain.connect(this.lakeGain.gain);
+                lfo.start();
+
+                noise.connect(filter);
+                filter.connect(this.lakeGain);
+                this.lakeGain.connect(this.masterGain);
+                noise.start();
+            }
+
+            initFire() {
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = this.createNoiseBuffer(3);
+                noise.loop = true;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'highpass';
+                filter.frequency.setValueAtTime(1200, this.ctx.currentTime);
+
+                this.fireGain = this.ctx.createGain();
+                this.fireGain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+
+                noise.connect(filter);
+                filter.connect(this.fireGain);
+                this.fireGain.connect(this.masterGain);
+                noise.start();
+            }
+
+            initAmbientMusic() {
+                this.musicGain = this.ctx.createGain();
+                this.musicGain.gain.setValueAtTime(0.22, this.ctx.currentTime);
+                this.musicGain.connect(this.masterGain);
+
+                // 和風音階（都節音階・陰音階・陽音階）
+                // D4, Eb4, G4, A4, Bb4, D5, Eb5, G5
+                const notes = [293.66, 311.13, 392.00, 440.00, 466.16, 587.33, 622.25, 783.99];
+
+                const playKotoPluck = () => {
+                    if (!this.ctx || this.isMuted) return;
+                    const freq = notes[Math.floor(Math.random() * notes.length)];
+                    const osc = this.ctx.createOscillator();
+                    const noteGain = this.ctx.createGain();
+
+                    osc.type = Math.random() > 0.4 ? 'triangle' : 'sine';
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+
+                    // 琴の余韻エンベロープ
+                    const now = this.ctx.currentTime;
+                    noteGain.gain.setValueAtTime(0.0, now);
+                    noteGain.gain.linearRampToValueAtTime(0.25, now + 0.02);
+                    noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 3.5);
+
+                    osc.connect(noteGain);
+                    noteGain.connect(this.musicGain);
+
+                    osc.start(now);
+                    osc.stop(now + 3.6);
+
+                    // 次の音のインターバル (2〜5秒)
+                    const nextInterval = 2000 + Math.random() * 3200;
+                    this.musicTimer = setTimeout(playKotoPluck, nextInterval);
+                };
+
+                playKotoPluck();
+            }
+
+            playFootstep() {
+                if (!this.ctx || this.isMuted) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(140 + Math.random() * 30, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+
+                gain.gain.setValueAtTime(0.08, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+                osc.connect(gain);
+                gain.connect(this.masterGain);
+                osc.start(now);
+                osc.stop(now + 0.13);
+            }
+
+            toggleMute() {
+                if (!this.ctx) return false;
+                this.isMuted = !this.isMuted;
+                if (this.masterGain) {
+                    this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.7, this.ctx.currentTime, 0.1);
+                }
+                return !this.isMuted;
+            }
+
+            setNightMode(isNight) {
+                if (!this.fireGain) return;
+                const target = isNight ? 0.15 : 0.03;
+                this.fireGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.5);
+            }
+        }
+
+        const audioEngine = new AzuchiAudioEngine();
+
+        /* -------------------------------------------------------------
+         * 3. プロシージャル・テクスチャジェネレーター (Canvas 2D)
+         * 金箔、黒漆、白漆喰、織田木瓜紋瓦、野面積み石垣、障壁画、畳
+         * ------------------------------------------------------------- */
+        class AzuchiTextureGenerator {
+            // 金箔テクスチャ（箔継ぎ線と微細な金の反射ノイズ）
+            static createGoldLeafTexture(size = 512) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                // ベースの黄金グラデーション
+                const grad = ctx.createLinearGradient(0, 0, size, size);
+                grad.addColorStop(0, '#fef08a');
+                grad.addColorStop(0.3, '#f59e0b');
+                grad.addColorStop(0.7, '#d97706');
+                grad.addColorStop(1, '#fbbf24');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, size, size);
+
+                // 微細な金のきらめきノイズ
+                const imgData = ctx.getImageData(0, 0, size, size);
+                const data = imgData.data;
+                for (let i = 0; i < data.length; i += 4) {
+                    const noise = (Math.random() - 0.5) * 35;
+                    data[i] = Math.min(255, Math.max(0, data[i] + noise));
+                    data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + noise * 0.9));
+                    data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + noise * 0.3));
+                }
+                ctx.putImageData(imgData, 0, 0);
+
+                // 箔打ちの継ぎ目グリッド線（金箔特有の正方形の継ぎ目）
+                const gridSize = size / 4;
+                ctx.strokeStyle = 'rgba(180, 83, 9, 0.4)';
+                ctx.lineWidth = 1.5;
+                for (let x = gridSize; x < size; x += gridSize) {
+                    ctx.beginPath();
+                    ctx.moveTo(x + (Math.random() - 0.5) * 2, 0);
+                    ctx.lineTo(x + (Math.random() - 0.5) * 2, size);
+                    ctx.stroke();
+                }
+                for (let y = gridSize; y < size; y += gridSize) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y + (Math.random() - 0.5) * 2);
+                    ctx.lineTo(size, y + (Math.random() - 0.5) * 2);
+                    ctx.stroke();
+                }
+
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+                return texture;
+            }
+
+            // 黒漆テクスチャ（深みのある黒に木目の光沢）
+            static createBlackLacquerTexture(size = 512) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                ctx.fillStyle = '#111215';
+                ctx.fillRect(0, 0, size, size);
+
+                // 縦方向の微かな木目
+                for (let x = 0; x < size; x += 3) {
+                    const alpha = 0.02 + Math.random() * 0.04;
+                    ctx.strokeStyle = `rgba(45, 48, 55, ${alpha})`;
+                    ctx.lineWidth = 1 + Math.random() * 2;
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x + (Math.random() - 0.5) * 4, size);
+                    ctx.stroke();
+                }
+
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+                return texture;
+            }
+
+            // 白漆喰壁テクスチャ
+            static createWhitePlasterTexture(size = 512) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                ctx.fillStyle = '#f3f2ee';
+                ctx.fillRect(0, 0, size, size);
+
+                const imgData = ctx.getImageData(0, 0, size, size);
+                const data = imgData.data;
+                for (let i = 0; i < data.length; i += 4) {
+                    const noise = (Math.random() - 0.5) * 16;
+                    data[i] = Math.min(255, Math.max(0, data[i] + noise));
+                    data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + noise));
+                    data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + noise));
+                }
+                ctx.putImageData(imgData, 0, 0);
+
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+                return texture;
+            }
+
+            // 野面積み大石垣テクスチャ
+            static createStoneWallTexture(size = 512) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                ctx.fillStyle = '#3a3835';
+                ctx.fillRect(0, 0, size, size);
+
+                // 石の輪郭を描くプロシージャル岩
+                const cols = 5;
+                const rows = 5;
+                const w = size / cols;
+                const h = size / rows;
+
+                for (let r = 0; r < rows; r++) {
+                    const rowOffset = (r % 2 === 0) ? 0 : w * 0.5;
+                    for (let c = -1; c <= cols; c++) {
+                        const x = c * w + rowOffset + (Math.random() - 0.5) * 6;
+                        const y = r * h + (Math.random() - 0.5) * 6;
+                        const stoneW = w * (0.85 + Math.random() * 0.2);
+                        const stoneH = h * (0.85 + Math.random() * 0.2);
+
+                        // 石のグラデーション
+                        const stoneGrad = ctx.createRadialGradient(
+                            x + stoneW * 0.4, y + stoneH * 0.4, 5,
+                            x + stoneW * 0.5, y + stoneH * 0.5, stoneW * 0.6
+                        );
+                        const shade = 90 + Math.floor(Math.random() * 60);
+                        stoneGrad.addColorStop(0, `rgb(${shade + 25}, ${shade + 20}, ${shade + 15})`);
+                        stoneGrad.addColorStop(1, `rgb(${shade - 30}, ${shade - 35}, ${shade - 40})`);
+
+                        ctx.fillStyle = stoneGrad;
+                        ctx.beginPath();
+                        ctx.roundRect(x + 4, y + 4, stoneW - 8, stoneH - 8, [8, 12, 10, 14]);
+                        ctx.fill();
+
+                        // 輪郭の影（目地・間詰め石）
+                        ctx.strokeStyle = '#1e1c1a';
+                        ctx.lineWidth = 4;
+                        ctx.stroke();
+                    }
+                }
+
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+                return texture;
+            }
+
+            // 本瓦葺き屋根・金箔巴瓦テクスチャ
+            static createRoofTileTexture(size = 512) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                ctx.fillStyle = '#26282b';
+                ctx.fillRect(0, 0, size, size);
+
+                const tileCount = 8;
+                const tileW = size / tileCount;
+
+                for (let i = 0; i < tileCount; i++) {
+                    const x = i * tileW;
+                    // 丸瓦の立体グラデーション
+                    const grad = ctx.createLinearGradient(x, 0, x + tileW, 0);
+                    grad.addColorStop(0, '#1c1d1f');
+                    grad.addColorStop(0.3, '#3f434a');
+                    grad.addColorStop(0.6, '#565a63');
+                    grad.addColorStop(1, '#18191b');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(x + 2, 0, tileW - 4, size);
+
+                    // 軒先・金箔の織田木瓜紋（巴瓦の飾り）
+                    const crestGrad = ctx.createRadialGradient(
+                        x + tileW * 0.5, size - tileW * 0.5, 2,
+                        x + tileW * 0.5, size - tileW * 0.5, tileW * 0.35
+                    );
+                    crestGrad.addColorStop(0, '#fef08a');
+                    crestGrad.addColorStop(0.7, '#d97706');
+                    crestGrad.addColorStop(1, '#78350f');
+                    ctx.fillStyle = crestGrad;
+                    ctx.beginPath();
+                    ctx.arc(x + tileW * 0.5, size - tileW * 0.5, tileW * 0.35, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // 木瓜紋の花弁装飾
+                    ctx.fillStyle = '#451a03';
+                    ctx.beginPath();
+                    ctx.arc(x + tileW * 0.5, size - tileW * 0.5, tileW * 0.12, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+                return texture;
+            }
+
+            // 朱漆テクスチャ（5階八角堂・高欄用）
+            static createVermilionTexture(size = 256) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                const grad = ctx.createLinearGradient(0, 0, size, size);
+                grad.addColorStop(0, '#b91c1c');
+                grad.addColorStop(0.5, '#dc2626');
+                grad.addColorStop(1, '#991b1b');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, size, size);
+
+                // 微細な漆の反射感
+                ctx.fillStyle = 'rgba(254, 202, 202, 0.1)';
+                ctx.fillRect(0, 0, size, size * 0.3);
+
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+                return texture;
+            }
+
+            // 狩野永徳風 金碧障壁画（松鷹・金雲・老松）テクスチャ
+            static createShohekiTexture(size = 512) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                // 金箔地
+                const grad = ctx.createLinearGradient(0, 0, size, size);
+                grad.addColorStop(0, '#fef08a');
+                grad.addColorStop(0.5, '#f59e0b');
+                grad.addColorStop(1, '#d97706');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, size, size);
+
+                // 箔継ぎ
+                ctx.strokeStyle = 'rgba(180, 83, 9, 0.3)';
+                ctx.lineWidth = 1;
+                for (let p = 64; p < size; p += 64) {
+                    ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, size); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(size, p); ctx.stroke();
+                }
+
+                // 金雲の湧き上がり
+                ctx.fillStyle = 'rgba(254, 240, 138, 0.7)';
+                const drawCloud = (cx, cy, r) => {
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+                    ctx.arc(cx + r * 0.7, cy - r * 0.2, r * 0.8, 0, Math.PI * 2);
+                    ctx.arc(cx + r * 1.4, cy, r * 0.6, 0, Math.PI * 2);
+                    ctx.fill();
+                };
+                drawCloud(60, 80, 40);
+                drawCloud(360, 100, 50);
+                drawCloud(120, 420, 45);
+
+                // 狩野派の力強い松の幹（墨絵）
+                ctx.strokeStyle = '#272018';
+                ctx.lineWidth = 18;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(size * 0.1, size * 0.95);
+                ctx.bezierCurveTo(size * 0.25, size * 0.6, size * 0.45, size * 0.7, size * 0.6, size * 0.35);
+                ctx.stroke();
+
+                // 枝
+                ctx.lineWidth = 8;
+                ctx.beginPath();
+                ctx.moveTo(size * 0.4, size * 0.55);
+                ctx.lineTo(size * 0.2, size * 0.45);
+                ctx.moveTo(size * 0.55, size * 0.4);
+                ctx.lineTo(size * 0.85, size * 0.28);
+                ctx.stroke();
+
+                // 緑青の松葉（クラスター）
+                ctx.fillStyle = '#065f46';
+                const drawNeedles = (x, y) => {
+                    for (let a = 0; a < Math.PI * 2; a += Math.PI / 6) {
+                        ctx.beginPath();
+                        ctx.arc(x + Math.cos(a) * 14, y + Math.sin(a) * 14, 10, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                };
+                drawNeedles(size * 0.2, size * 0.45);
+                drawNeedles(size * 0.6, size * 0.35);
+                drawNeedles(size * 0.85, size * 0.28);
+
+                // 飛翔する白鶴
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.ellipse(size * 0.7, size * 0.18, 12, 5, -0.3, 0, Math.PI * 2);
+                ctx.fill();
+
+                const texture = new THREE.CanvasTexture(canvas);
+                return texture;
+            }
+
+            // 畳テクスチャ
+            static createTatamiTexture(size = 512) {
+                const canvas = document.createElement('canvas');
+                canvas.width = canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                // い草の黄金色・青畳
+                ctx.fillStyle = '#9aa179';
+                ctx.fillRect(0, 0, size, size);
+
+                // 畳目
+                ctx.strokeStyle = '#828a60';
+                ctx.lineWidth = 1;
+                for (let y = 0; y < size; y += 4) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(size, y);
+                    ctx.stroke();
+                }
+
+                // 左右の黒緑の縁（へり）
+                ctx.fillStyle = '#1c2820';
+                ctx.fillRect(0, 0, 24, size);
+                ctx.fillRect(size - 24, 0, 24, size);
+
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+                return texture;
+            }
+        }
+
+        /* -------------------------------------------------------------
+         * 4. 3Dシーン & 建築ジェネレーター (Azuchi Castle 3D World)
+         * ------------------------------------------------------------- */
+        class AzuchiCastleWorld {
+            constructor() {
+                this.canvas = document.getElementById('webgl-canvas');
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.clock = new THREE.Clock();
+
+                // Materials
+                this.mats = {};
+                // Lighting
+                this.sunLight = null;
+                this.hemiLight = null;
+                this.lanternLights = [];
+                this.lanternMeshes = [];
+                this.bonfireParticles = [];
+
+                // Interactables
+                this.spotMarkers = [];
+                this.ships = [];
+
+                // Player / Rig
+                this.playerRig = null;
+                this.isWalking = false;
+                this.moveSpeed = 12.0;
+                this.velocity = new THREE.Vector3();
+                this.moveDirection = { forward: false, backward: false, left: false, right: false, up: false, down: false };
+                this.lookSpeed = 0.002;
+                this.isPointerLocked = false;
+
+                // Mobile touch
+                this.touchMove = { x: 0, y: 0 };
+                this.touchRotate = { x: 0, y: 0 };
+
+                // VR Controllers
+                this.controllers = [];
+                this.controllerGrips = [];
+                this.vrTeleportMarker = null;
+                this.vrRaycaster = new THREE.Raycaster();
+                this.raycastIntersectObjects = [];
+
+                // State
+                this.currentEnv = 'day'; // day, sunset, night
+                this.currentSpot = 'otemichi';
+            }
+
+            init() {
+                // Scene & Camera
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x8ecae6);
+                this.scene.fog = new THREE.FogExp2(0x8ecae6, 0.0018);
+
+                this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1500);
+
+                // Player Rig
+                this.playerRig = new THREE.Group();
+                this.playerRig.position.set(0, 4.0, 96);
+                this.playerRig.add(this.camera);
+                this.camera.position.set(0, 1.7, 0); // Player eye level
+                this.camera.lookAt(0, 32, -15);      // 山頂の天主を見上げる
+                this.scene.add(this.playerRig);
+
+                // Renderer
+                this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: false });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.05;
+                this.renderer.xr.enabled = true;
+
+                // WebXR Button
+                document.body.appendChild(VRButton.createButton(this.renderer));
+
+                // Initialize Materials
+                this.initMaterials();
+
+                // Build World
+                this.buildEnvironment();
+                this.buildAzuchiHillAndWalls();
+                this.buildOtemichi();
+                this.buildTenshu();
+                this.buildHonmaruPalace();
+                this.buildGatesAndTurrets();
+                this.buildBiwakoAndShips();
+                this.buildHistoricalSpotMarkers();
+
+                // Setup WebXR Controllers
+                this.setupVRControllers();
+
+                // Setup Inputs
+                this.setupKeyboardMouseInputs();
+                this.setupTouchJoystick();
+                this.setupUIEvents();
+
+                // Window Resize
+                window.addEventListener('resize', () => this.onWindowResize());
+
+                // Animation Loop
+                this.renderer.setAnimationLoop(() => this.render());
+            }
+
+            initMaterials() {
+                const goldTex = AzuchiTextureGenerator.createGoldLeafTexture(512);
+                const blackLacquerTex = AzuchiTextureGenerator.createBlackLacquerTexture(512);
+                const whitePlasterTex = AzuchiTextureGenerator.createWhitePlasterTexture(512);
+                const stoneWallTex = AzuchiTextureGenerator.createStoneWallTexture(512);
+                const roofTileTex = AzuchiTextureGenerator.createRoofTileTexture(512);
+                const vermilionTex = AzuchiTextureGenerator.createVermilionTexture(256);
+                const shohekiTex = AzuchiTextureGenerator.createShohekiTexture(512);
+                const tatamiTex = AzuchiTextureGenerator.createTatamiTexture(512);
+
+                // 金箔マテリアル
+                this.mats.gold = new THREE.MeshStandardMaterial({
+                    map: goldTex,
+                    color: 0xffe066,
+                    metalness: 0.85,
+                    roughness: 0.28,
+                });
+
+                // 黒漆マテリアル
+                this.mats.blackLacquer = new THREE.MeshStandardMaterial({
+                    map: blackLacquerTex,
+                    color: 0x1f2024,
+                    metalness: 0.35,
+                    roughness: 0.25,
+                });
+
+                // 白漆喰壁
+                this.mats.whitePlaster = new THREE.MeshStandardMaterial({
+                    map: whitePlasterTex,
+                    color: 0xfbf9f5,
+                    metalness: 0.05,
+                    roughness: 0.85,
+                });
+
+                // 野面積み石垣
+                this.mats.stone = new THREE.MeshStandardMaterial({
+                    map: stoneWallTex,
+                    roughness: 0.9,
+                    metalness: 0.1,
+                });
+
+                // 本瓦葺き屋根
+                this.mats.roof = new THREE.MeshStandardMaterial({
+                    map: roofTileTex,
+                    roughness: 0.5,
+                    metalness: 0.3,
+                });
+
+                // 朱漆（八角堂・高欄）
+                this.mats.vermilion = new THREE.MeshStandardMaterial({
+                    map: vermilionTex,
+                    color: 0xef4444,
+                    roughness: 0.35,
+                    metalness: 0.15,
+                });
+
+                // 障壁画
+                this.mats.shoheki = new THREE.MeshStandardMaterial({
+                    map: shohekiTex,
+                    roughness: 0.4,
+                    metalness: 0.6,
+                });
+
+                // 畳
+                this.mats.tatami = new THREE.MeshStandardMaterial({
+                    map: tatamiTex,
+                    roughness: 0.8,
+                    metalness: 0.05,
+                });
+
+                // 木造柱・梁
+                this.mats.wood = new THREE.MeshStandardMaterial({
+                    color: 0x3d2716,
+                    roughness: 0.75,
+                });
+
+                // 水面（琵琶湖）
+                this.mats.water = new THREE.MeshStandardMaterial({
+                    color: 0x1e3a5f,
+                    roughness: 0.15,
+                    metalness: 0.75,
+                    transparent: true,
+                    opacity: 0.88,
+                });
+
+                // 提灯和紙
+                this.mats.lantern = new THREE.MeshStandardMaterial({
+                    color: 0xffdf80,
+                    emissive: 0xffaa33,
+                    emissiveIntensity: 0.0,
+                    roughness: 0.6,
+                });
+            }
+
+            buildEnvironment() {
+                // Lights
+                this.hemiLight = new THREE.HemisphereLight(0xfff8e7, 0x334455, 0.95);
+                this.scene.add(this.hemiLight);
+
+                this.sunLight = new THREE.DirectionalLight(0xfffaed, 1.5);
+                this.sunLight.position.set(120, 180, 100);
+                this.sunLight.castShadow = true;
+                this.sunLight.shadow.mapSize.width = 2048;
+                this.sunLight.shadow.mapSize.height = 2048;
+                this.sunLight.shadow.camera.near = 10;
+                this.sunLight.shadow.camera.far = 500;
+                const d = 160;
+                this.sunLight.shadow.camera.left = -d;
+                this.sunLight.shadow.camera.right = d;
+                this.sunLight.shadow.camera.top = d;
+                this.sunLight.shadow.camera.bottom = -d;
+                this.sunLight.shadow.bias = -0.0005;
+                this.scene.add(this.sunLight);
+
+                // 天空スカイドーム（雄大な空のグラデーション）
+                const skyGeo = new THREE.SphereGeometry(700, 32, 24);
+                const skyMat = new THREE.MeshBasicMaterial({
+                    color: 0x64b5f6,
+                    side: THREE.BackSide
+                });
+                this.skyDome = new THREE.Mesh(skyGeo, skyMat);
+                this.scene.add(this.skyDome);
+
+                // 青空に浮かぶ白い雲群
+                const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75 });
+                const cloudGroup = new THREE.Group();
+                for (let i = 0; i < 12; i++) {
+                    const cx = (Math.random() - 0.5) * 600;
+                    const cy = 90 + Math.random() * 60;
+                    const cz = (Math.random() - 0.5) * 600;
+                    const cGeo = new THREE.DodecahedronGeometry(15 + Math.random() * 20, 1);
+                    const cloud = new THREE.Mesh(cGeo, cloudMat);
+                    cloud.position.set(cx, cy, cz);
+                    cloud.scale.set(1.8, 0.5, 1.2);
+                    cloudGroup.add(cloud);
+                }
+                this.scene.add(cloudGroup);
+
+                // Distant Mountain Ring (比良山系・近江富士・八幡山)
+                const mtnGeo = new THREE.CylinderGeometry(580, 720, 160, 32, 1, true);
+                const mtnMat = new THREE.MeshBasicMaterial({
+                    color: 0x1e3a5f,
+                    side: THREE.BackSide,
+                });
+                this.mountains = new THREE.Mesh(mtnGeo, mtnMat);
+                this.mountains.position.y = 50;
+                this.scene.add(this.mountains);
+            }
+
+            buildAzuchiHillAndWalls() {
+                // 安土山 主山体（標高199mの雄大な岩山）
+                const hillGeo = new THREE.ConeGeometry(160, 52, 32);
+                const hillMat = new THREE.MeshStandardMaterial({
+                    color: 0x243320, // 深緑の樹木・山肌
+                    roughness: 0.95,
+                    metalness: 0.05
+                });
+                const hill = new THREE.Mesh(hillGeo, hillMat);
+                hill.position.set(0, 16, -15);
+                hill.receiveShadow = true;
+                this.scene.add(hill);
+
+                // 大手道の尾根スロープ（大手道の下を支える自然の尾根台地）
+                const ridgeGeo = new THREE.BoxGeometry(28, 12, 70);
+                const ridge = new THREE.Mesh(ridgeGeo, hillMat);
+                ridge.position.set(0, 7.5, 65);
+                ridge.rotation.x = 0.245; // 登り傾斜
+                ridge.receiveShadow = true;
+                this.scene.add(ridge);
+
+                // 天主台石垣（穴太衆による野面積み大基壇）
+                const stoneBaseGeo = new THREE.BoxGeometry(42, 10, 42);
+                const stoneBase = new THREE.Mesh(stoneBaseGeo, this.mats.stone);
+                stoneBase.position.set(0, 23, -15);
+                stoneBase.receiveShadow = true;
+                stoneBase.castShadow = true;
+                this.scene.add(stoneBase);
+
+                // 本丸石垣台（御幸の間・主殿の台地）
+                const honmaruBaseGeo = new THREE.BoxGeometry(64, 6, 50);
+                const honmaruBase = new THREE.Mesh(honmaruBaseGeo, this.mats.stone);
+                honmaruBase.position.set(0, 20.5, 8);
+                honmaruBase.receiveShadow = true;
+                honmaruBase.castShadow = true;
+                this.scene.add(honmaruBase);
+
+                // 周囲の松・杉並木（安土山の自然）
+                const treeTrunkGeo = new THREE.CylinderGeometry(0.35, 0.55, 4.5, 6);
+                const treeFoliageGeo = new THREE.ConeGeometry(2.8, 6.5, 7);
+                const treeTrunkMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.9 });
+                const treeFoliageMat = new THREE.MeshStandardMaterial({ color: 0x1b4332, roughness: 0.8 });
+
+                for (let i = 0; i < 85; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const radius = 38 + Math.random() * 95;
+                    const tx = Math.cos(angle) * radius;
+                    const tz = Math.sin(angle) * radius - 15;
+                    if (Math.abs(tx) < 16 && tz > 20) continue; // 大手道と屋敷を避ける
+
+                    const ty = Math.max(0, 36 - radius * 0.32);
+                    const treeGroup = new THREE.Group();
+                    const trunk = new THREE.Mesh(treeTrunkGeo, treeTrunkMat);
+                    trunk.position.y = 2.25;
+                    trunk.castShadow = true;
+                    const foliage = new THREE.Mesh(treeFoliageGeo, treeFoliageMat);
+                    foliage.position.y = 6.0;
+                    foliage.castShadow = true;
+                    treeGroup.add(trunk, foliage);
+                    treeGroup.position.set(tx, ty, tz);
+                    const scale = 0.75 + Math.random() * 0.65;
+                    treeGroup.scale.set(scale, scale, scale);
+                    this.scene.add(treeGroup);
+                }
+            }
+
+            buildOtemichi() {
+                // ==========================================
+                // 大手道：幅8mの直線大石段（信長公の示威の道）
+                // ==========================================
+                const stepCount = 42;
+                const startZ = 95, endZ = 36;
+                const startY = 2.0, endY = 17.5;
+                const dz = (endZ - startZ) / stepCount;
+                const dy = (endY - startY) / stepCount;
+
+                const stepGroup = new THREE.Group();
+
+                // 42段の立体石段ブロック
+                for (let i = 0; i < stepCount; i++) {
+                    const z = startZ + dz * (i + 0.5);
+                    const y = startY + dy * (i + 0.5);
+                    const stepGeo = new THREE.BoxGeometry(8.2, 0.45, Math.abs(dz) + 0.2);
+                    const step = new THREE.Mesh(stepGeo, this.mats.stone);
+                    step.position.set(0, y, z);
+                    step.receiveShadow = true;
+                    step.castShadow = true;
+                    stepGroup.add(step);
+                }
+                this.scene.add(stepGroup);
+
+                // 左右の連続する野面積み大石垣
+                const roadLen = 62;
+                const midZ = (startZ + endZ) / 2;
+                const midY = (startY + endY) / 2;
+                const slopeAngle = Math.atan2(endY - startY, startZ - endZ); // 登り傾斜角 (約0.25 rad)
+
+                const sideWallGeo = new THREE.BoxGeometry(1.6, 3.2, roadLen);
+                const leftWall = new THREE.Mesh(sideWallGeo, this.mats.stone);
+                leftWall.position.set(-4.8, midY + 1.2, midZ);
+                leftWall.rotation.x = slopeAngle;
+                leftWall.castShadow = true;
+                leftWall.receiveShadow = true;
+
+                const rightWall = new THREE.Mesh(sideWallGeo, this.mats.stone);
+                rightWall.position.set(4.8, midY + 1.2, midZ);
+                rightWall.rotation.x = slopeAngle;
+                rightWall.castShadow = true;
+                rightWall.receiveShadow = true;
+
+                this.scene.add(leftWall, rightWall);
+
+                // 大手道両脇の重臣屋敷（羽柴秀吉邸・前田利家邸）の白壁と門
+                this.buildSamuraiMansion(-14, 6.0, 75, true);  // 秀吉邸
+                this.buildSamuraiMansion(14, 6.0, 75, false);  // 利家邸
+
+                // 大手道の提灯（盆山ライトアップ用、石垣上に美しく配置）
+                for (let z = 90; z >= 38; z -= 10) {
+                    const progress = (95 - z) / (95 - 36);
+                    const y = startY + (endY - startY) * progress + 2.8;
+                    this.createLantern(-4.8, y, z);
+                    this.createLantern(4.8, y, z);
+                }
+            }
+
+            buildSamuraiMansion(x, y, z, isLeft) {
+                const mansionGroup = new THREE.Group();
+                mansionGroup.position.set(x, y, z);
+
+                // 屋敷の白壁長屋塀
+                const wallGeo = new THREE.BoxGeometry(1.0, 3.5, 24);
+                const wall = new THREE.Mesh(wallGeo, this.mats.whitePlaster);
+                wall.position.y = 1.75;
+                wall.castShadow = true;
+                mansionGroup.add(wall);
+
+                // 塀の瓦屋根
+                this.addHipRoof(mansionGroup, 0, 3.5, 0, 2.4, 25, 0.8);
+
+                // 屋敷の長屋門
+                const gateGeo = new THREE.BoxGeometry(4.0, 4.0, 4.0);
+                const gate = new THREE.Mesh(gateGeo, this.mats.wood);
+                gate.position.set(isLeft ? 2.5 : -2.5, 2.0, 0);
+                gate.castShadow = true;
+                mansionGroup.add(gate);
+                this.addHipRoof(mansionGroup, isLeft ? 2.5 : -2.5, 4.0, 0, 5.5, 5.5, 1.2);
+
+                this.scene.add(mansionGroup);
+            }
+
+            createLantern(x, y, z) {
+                const lanternGroup = new THREE.Group();
+                const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 2.2, 6);
+                const pole = new THREE.Mesh(poleGeo, this.mats.wood);
+                pole.position.y = 1.1;
+
+                const lanternBodyGeo = new THREE.CylinderGeometry(0.3, 0.35, 0.7, 8);
+                const lanternBody = new THREE.Mesh(lanternBodyGeo, this.mats.lantern.clone());
+                lanternBody.position.set(0, 1.8, 0);
+
+                lanternGroup.add(pole, lanternBody);
+                lanternGroup.position.set(x, y, z);
+                this.scene.add(lanternGroup);
+
+                this.lanternMeshes.push(lanternBody);
+
+                // PointLight for Night Mode
+                const pLight = new THREE.PointLight(0xffa500, 0, 12);
+                pLight.position.set(x, y + 1.8, z);
+                this.scene.add(pLight);
+                this.lanternLights.push(pLight);
+            }
+
+            buildTenshu() {
+                // ==========================================
+                // 安土城天主（五重七階八角堂）の精緻な構築
+                // ==========================================
+                const tenshuGroup = new THREE.Group();
+                tenshuGroup.position.set(0, 28, -15);
+
+                // --- 1階（初重）: 24m x 24m x 4.5m ---
+                const f1W = 24, f1H = 4.5;
+                const f1Geo = new THREE.BoxGeometry(f1W, f1H, f1W);
+                const f1 = new THREE.Mesh(f1Geo, this.mats.blackLacquer);
+                f1.position.y = f1H / 2;
+                f1.castShadow = true;
+                f1.receiveShadow = true;
+                tenshuGroup.add(f1);
+
+                // 1階 内部（大広間：障壁画と畳）
+                const roomGeo = new THREE.BoxGeometry(f1W - 1.5, f1H - 0.4, f1W - 1.5);
+                const roomMat = [
+                    this.mats.shoheki, // right
+                    this.mats.shoheki, // left
+                    this.mats.wood,    // top
+                    this.mats.tatami,  // bottom
+                    this.mats.shoheki, // front
+                    this.mats.shoheki  // back
+                ];
+                const interiorRoom = new THREE.Mesh(roomGeo, roomMat);
+                interiorRoom.position.y = f1H / 2;
+                tenshuGroup.add(interiorRoom);
+
+                // 1階屋根（平瓦・反り屋根）
+                this.addHipRoof(tenshuGroup, 0, f1H, 0, f1W + 4, f1W + 4, 2.2);
+
+                // --- 2階: 21m x 21m x 4.2m ---
+                const f2W = 21, f2H = 4.2, f2Y = f1H + 2.0;
+                const f2Geo = new THREE.BoxGeometry(f2W, f2H, f2W);
+                const f2 = new THREE.Mesh(f2Geo, this.mats.whitePlaster);
+                f2.position.y = f2Y + f2H / 2;
+                f2.castShadow = true;
+                tenshuGroup.add(f2);
+                this.addHipRoof(tenshuGroup, 0, f2Y + f2H, 0, f2W + 3.5, f2W + 3.5, 2.0);
+
+                // --- 3階: 18m x 18m x 4.0m (黒漆・格子窓) ---
+                const f3W = 18, f3H = 4.0, f3Y = f2Y + f2H + 1.8;
+                const f3Geo = new THREE.BoxGeometry(f3W, f3H, f3W);
+                const f3 = new THREE.Mesh(f3Geo, this.mats.blackLacquer);
+                f3.position.y = f3Y + f3H / 2;
+                f3.castShadow = true;
+                tenshuGroup.add(f3);
+
+                // 3階千鳥破風 (Gables)
+                this.addChidoriHafu(tenshuGroup, 0, f3Y + f3H, f3W / 2 + 0.2, 7, 3);
+                this.addChidoriHafu(tenshuGroup, 0, f3Y + f3H, -f3W / 2 - 0.2, 7, 3, Math.PI);
+                this.addHipRoof(tenshuGroup, 0, f3Y + f3H, 0, f3W + 3.2, f3W + 3.2, 1.8);
+
+                // --- 4階: 15m x 15m x 3.8m (格式高い唐破風) ---
+                const f4W = 15, f4H = 3.8, f4Y = f3Y + f3H + 1.6;
+                const f4Geo = new THREE.BoxGeometry(f4W, f4H, f4W);
+                const f4 = new THREE.Mesh(f4Geo, this.mats.whitePlaster);
+                f4.position.y = f4Y + f4H / 2;
+                f4.castShadow = true;
+                tenshuGroup.add(f4);
+
+                // 唐破風（曲線の優美な破風）
+                this.addKaraHafu(tenshuGroup, 0, f4Y + 2.5, f4W / 2 + 0.3, 6, 2.2);
+                this.addHipRoof(tenshuGroup, 0, f4Y + f4H, 0, f4W + 3.0, f4W + 3.0, 1.6);
+
+                // --- 5階: 【八角堂】（朱塗りの八角形平面・極楽浄土） ---
+                const f5Radius = 6.2, f5H = 3.8, f5Y = f4Y + f4H + 1.4;
+                const f5Geo = new THREE.CylinderGeometry(f5Radius, f5Radius, f5H, 8);
+                const f5 = new THREE.Mesh(f5Geo, this.mats.vermilion);
+                f5.position.y = f5Y + f5H / 2;
+                f5.castShadow = true;
+                tenshuGroup.add(f5);
+
+                // 八角堂の朱塗り丸柱
+                for (let a = 0; a < 8; a++) {
+                    const angle = (a / 8) * Math.PI * 2 + Math.PI / 8;
+                    const colX = Math.cos(angle) * (f5Radius - 0.3);
+                    const colZ = Math.sin(angle) * (f5Radius - 0.3);
+                    const colGeo = new THREE.CylinderGeometry(0.2, 0.2, f5H, 12);
+                    const pillar = new THREE.Mesh(colGeo, this.mats.vermilion);
+                    pillar.position.set(colX, f5Y + f5H / 2, colZ);
+                    tenshuGroup.add(pillar);
+                }
+
+                // 八角堂の金箔屋根
+                const f5RoofGeo = new THREE.ConeGeometry(f5Radius + 2.4, 2.2, 8);
+                const f5Roof = new THREE.Mesh(f5RoofGeo, this.mats.gold);
+                f5Roof.position.y = f5Y + f5H + 1.1;
+                f5Roof.castShadow = true;
+                tenshuGroup.add(f5Roof);
+
+                // --- 6階: 【最上階・総金箔望楼】（三間四方・朱塗り高欄） ---
+                const f6W = 7.5, f6H = 3.6, f6Y = f5Y + f5H + 2.2;
+                const f6Geo = new THREE.BoxGeometry(f6W, f6H, f6W);
+                const f6 = new THREE.Mesh(f6Geo, this.mats.gold);
+                f6.position.y = f6Y + f6H / 2;
+                f6.castShadow = true;
+                tenshuGroup.add(f6);
+
+                // 朱塗り高欄（四方の回廊バルコニー）
+                const balconyW = f6W + 2.0;
+                const balconyGeo = new THREE.BoxGeometry(balconyW, 0.25, balconyW);
+                const balconyFloor = new THREE.Mesh(balconyGeo, this.mats.wood);
+                balconyFloor.position.y = f6Y;
+                tenshuGroup.add(balconyFloor);
+
+                // 高欄の手すり
+                this.addBalconyRailing(tenshuGroup, balconyW, f6Y + 0.5);
+
+                // 最上階大屋根（入母屋大屋根）
+                this.addHipRoof(tenshuGroup, 0, f6Y + f6H, 0, f6W + 3.4, f6W + 3.4, 2.2, this.mats.gold);
+
+                // 大棟の黄金鯱（金鯱）
+                this.addShachihoko(tenshuGroup, -f6W * 0.35, f6Y + f6H + 2.3, 0);
+                this.addShachihoko(tenshuGroup, f6W * 0.35, f6Y + f6H + 2.3, 0, Math.PI);
+
+                // 天主の提灯ライトアップ用配置
+                for (let y = f1H; y <= f6Y + f6H; y += 4) {
+                    this.createTenshuLantern(tenshuGroup, 12, y, 0);
+                    this.createTenshuLantern(tenshuGroup, -12, y, 0);
+                    this.createTenshuLantern(tenshuGroup, 0, y, 12);
+                    this.createTenshuLantern(tenshuGroup, 0, y, -12);
+                }
+
+                this.scene.add(tenshuGroup);
+            }
+
+            addHipRoof(parent, x, y, z, width, depth, height, customMat = null) {
+                const roofGeo = new THREE.ConeGeometry(width * 0.72, height, 4);
+                const roof = new THREE.Mesh(roofGeo, customMat || this.mats.roof);
+                roof.position.set(x, y + height / 2, z);
+                roof.rotation.y = Math.PI / 4;
+                roof.scale.set(1, 1, depth / width);
+                roof.castShadow = true;
+                parent.add(roof);
+            }
+
+            addChidoriHafu(parent, x, y, z, width, height, rotY = 0) {
+                const hafuGeo = new THREE.ConeGeometry(width * 0.5, height, 3);
+                const hafu = new THREE.Mesh(hafuGeo, this.mats.roof);
+                hafu.position.set(x, y + height / 2 - 0.5, z);
+                hafu.rotation.set(0, rotY, 0);
+                parent.add(hafu);
+            }
+
+            addKaraHafu(parent, x, y, z, width, height) {
+                const hafuGeo = new THREE.TorusGeometry(width * 0.4, 0.4, 8, 16, Math.PI);
+                const hafu = new THREE.Mesh(hafuGeo, this.mats.gold);
+                hafu.position.set(x, y, z);
+                hafu.rotation.z = Math.PI;
+                parent.add(hafu);
+            }
+
+            addBalconyRailing(parent, size, y) {
+                const railMat = this.mats.vermilion;
+                const railThick = 0.08;
+                const railH = 0.9;
+
+                // 四辺のバー
+                const barGeo = new THREE.BoxGeometry(size, railThick, railThick);
+                const top1 = new THREE.Mesh(barGeo, railMat); top1.position.set(0, y + railH, size / 2);
+                const top2 = new THREE.Mesh(barGeo, railMat); top2.position.set(0, y + railH, -size / 2);
+                const top3 = new THREE.Mesh(barGeo, railMat); top3.position.set(size / 2, y + railH, 0); top3.rotation.y = Math.PI / 2;
+                const top4 = new THREE.Mesh(barGeo, railMat); top4.position.set(-size / 2, y + railH, 0); top4.rotation.y = Math.PI / 2;
+                parent.add(top1, top2, top3, top4);
+            }
+
+            addShachihoko(parent, x, y, z, rotY = 0) {
+                const shachiGroup = new THREE.Group();
+                const bodyGeo = new THREE.TorusGeometry(0.7, 0.25, 8, 16, Math.PI * 0.75);
+                const body = new THREE.Mesh(bodyGeo, this.mats.gold);
+                body.rotation.z = Math.PI * 0.4;
+                shachiGroup.add(body);
+
+                const headGeo = new THREE.ConeGeometry(0.35, 0.8, 6);
+                const head = new THREE.Mesh(headGeo, this.mats.gold);
+                head.position.set(0.6, -0.4, 0);
+                head.rotation.z = -Math.PI * 0.4;
+                shachiGroup.add(head);
+
+                shachiGroup.position.set(x, y, z);
+                shachiGroup.rotation.y = rotY;
+                parent.add(shachiGroup);
+            }
+
+            createTenshuLantern(parent, x, y, z) {
+                const bodyGeo = new THREE.CylinderGeometry(0.22, 0.25, 0.5, 8);
+                const body = new THREE.Mesh(bodyGeo, this.mats.lantern.clone());
+                body.position.set(x, y, z);
+                parent.add(body);
+                this.lanternMeshes.push(body);
+            }
+
+            buildHonmaruPalace() {
+                // 本丸御殿（行幸の間・主殿：清涼殿模倣の書院造）
+                const palaceGroup = new THREE.Group();
+                palaceGroup.position.set(-18, 21.0, 5); // 本丸西側に配置し中央広場を開放
+
+                const pW = 22, pD = 26, pH = 3.5;
+                const palaceBodyGeo = new THREE.BoxGeometry(pW, pH, pD);
+                const palaceBody = new THREE.Mesh(palaceBodyGeo, this.mats.whitePlaster);
+                palaceBody.position.y = pH / 2;
+                palaceBody.castShadow = true;
+                palaceGroup.add(palaceBody);
+
+                // 檜皮葺風・屋根
+                this.addHipRoof(palaceGroup, 0, pH, 0, pW + 3.5, pD + 3.5, 2.8, this.mats.wood);
+                this.scene.add(palaceGroup);
+            }
+
+            buildGatesAndTurrets() {
+                // 黒金門（巨大城門）
+                const gateGroup = new THREE.Group();
+                gateGroup.position.set(0, 16.5, 34);
+
+                const postGeo = new THREE.BoxGeometry(1.2, 5, 1.2);
+                const postL = new THREE.Mesh(postGeo, this.mats.wood);
+                postL.position.x = -2.8; postL.position.y = 2.5; postL.castShadow = true;
+                const postR = new THREE.Mesh(postGeo, this.mats.wood);
+                postR.position.x = 2.8; postR.position.y = 2.5; postR.castShadow = true;
+
+                const lintelGeo = new THREE.BoxGeometry(7.5, 1.2, 1.4);
+                const lintel = new THREE.Mesh(lintelGeo, this.mats.wood);
+                lintel.position.y = 4.8; lintel.castShadow = true;
+
+                this.addHipRoof(gateGroup, 0, 5.2, 0, 9, 4, 1.6);
+                gateGroup.add(postL, postR, lintel);
+                this.scene.add(gateGroup);
+
+                // 摠見寺 三重塔（南腹の山腹に朱色の塔）
+                const pagodaGroup = new THREE.Group();
+                pagodaGroup.position.set(-55, 15, 10);
+
+                for (let tier = 0; tier < 3; tier++) {
+                    const tw = 6.5 - tier * 1.2;
+                    const th = 2.8;
+                    const ty = tier * 3.8;
+
+                    const bodyGeo = new THREE.BoxGeometry(tw, th, tw);
+                    const body = new THREE.Mesh(bodyGeo, this.mats.vermilion);
+                    body.position.y = ty + th / 2;
+                    body.castShadow = true;
+                    pagodaGroup.add(body);
+
+                    this.addHipRoof(pagodaGroup, 0, ty + th, 0, tw + 2.5, tw + 2.5, 1.4);
+                }
+                // 相輪（尖塔）
+                const spireGeo = new THREE.CylinderGeometry(0.1, 0.2, 4, 8);
+                const spire = new THREE.Mesh(spireGeo, this.mats.gold);
+                spire.position.y = 13.5;
+                pagodaGroup.add(spire);
+
+                this.scene.add(pagodaGroup);
+            }
+
+            buildBiwakoAndShips() {
+                // 琵琶湖の水面（広大な湖）
+                const waterGeo = new THREE.PlaneGeometry(1600, 1600);
+                const water = new THREE.Mesh(waterGeo, this.mats.water);
+                water.rotation.x = -Math.PI / 2;
+                water.position.y = -0.5;
+                water.receiveShadow = true;
+                this.scene.add(water);
+
+                // 湖上に浮かぶ信長の御座船「日本丸」風の安宅船
+                const shipGroup = new THREE.Group();
+                shipGroup.position.set(90, 0, 80);
+
+                // 船体
+                const hullGeo = new THREE.BoxGeometry(7, 3, 24);
+                const hull = new THREE.Mesh(hullGeo, this.mats.wood);
+                hull.position.y = 0.8;
+                hull.castShadow = true;
+                shipGroup.add(hull);
+
+                // 船上の矢倉屋形
+                const cabinGeo = new THREE.BoxGeometry(5.5, 2.5, 16);
+                const cabin = new THREE.Mesh(cabinGeo, this.mats.whitePlaster);
+                cabin.position.y = 3.2;
+                shipGroup.add(cabin);
+
+                this.addHipRoof(shipGroup, 0, 4.4, 0, 8, 18, 1.8);
+
+                // 織田木瓜紋の旗印
+                const flagPoleGeo = new THREE.CylinderGeometry(0.08, 0.08, 6, 6);
+                const flagPole = new THREE.Mesh(flagPoleGeo, this.mats.wood);
+                flagPole.position.set(0, 5, 8);
+
+                const flagGeo = new THREE.PlaneGeometry(1.8, 3.5);
+                const flagMat = new THREE.MeshStandardMaterial({
+                    color: 0xfef08a,
+                    side: THREE.DoubleSide
+                });
+                const flag = new THREE.Mesh(flagGeo, flagMat);
+                flag.position.set(0.9, 5, 8);
+                flag.rotation.y = Math.PI / 2;
+                shipGroup.add(flagPole, flag);
+
+                this.scene.add(shipGroup);
+                this.ships.push(shipGroup);
+            }
+
+            buildHistoricalSpotMarkers() {
+                // 史跡ガイド用 インタラクティブマーカー
+                const markerGeo = new THREE.SphereGeometry(0.6, 16, 16);
+                const markerMat = new THREE.MeshStandardMaterial({
+                    color: 0xfef08a,
+                    emissive: 0xf59e0b,
+                    emissiveIntensity: 0.8,
+                    metalness: 0.8,
+                    roughness: 0.2
+                });
+
+                Object.keys(HISTORICAL_SPOTS).forEach((key) => {
+                    const spot = HISTORICAL_SPOTS[key];
+                    const marker = new THREE.Mesh(markerGeo, markerMat.clone());
+                    marker.position.set(spot.pos[0], spot.pos[1] + 1.2, spot.pos[2]);
+                    marker.userData = { spotKey: key, spotData: spot };
+                    this.scene.add(marker);
+                    this.spotMarkers.push(marker);
+                    this.raycastIntersectObjects.push(marker);
+                });
+            }
+
+            /* -------------------------------------------------------------
+             * 5. WebXR & VRコントローラー (Meta Quest / 6DoF Support)
+             * ------------------------------------------------------------- */
+            setupVRControllers() {
+                const controllerModelFactory = new XRControllerModelFactory();
+
+                for (let i = 0; i < 2; i++) {
+                    const controller = this.renderer.xr.getController(i);
+                    this.playerRig.add(controller);
+                    this.controllers.push(controller);
+
+                    // レーザーポインター光線
+                    const laserGeo = new THREE.BufferGeometry().setFromPoints([
+                        new THREE.Vector3(0, 0, 0),
+                        new THREE.Vector3(0, 0, -5)
+                    ]);
+                    const laserMat = new THREE.LineBasicMaterial({ color: 0xfcd34d });
+                    const laser = new THREE.Line(laserGeo, laserMat);
+                    controller.add(laser);
+
+                    const grip = this.renderer.xr.getControllerGrip(i);
+                    grip.add(controllerModelFactory.createControllerModel(grip));
+                    this.playerRig.add(grip);
+                    this.controllerGrips.push(grip);
+
+                    // トリガーイベント
+                    controller.addEventListener('selectstart', () => this.onVRSelect(controller));
+                }
+
+                // テレポート用ターゲット円
+                const teleGeo = new THREE.RingGeometry(0.3, 0.6, 32);
+                const teleMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide });
+                this.vrTeleportMarker = new THREE.Mesh(teleGeo, teleMat);
+                this.vrTeleportMarker.rotation.x = -Math.PI / 2;
+                this.vrTeleportMarker.visible = false;
+                this.scene.add(this.vrTeleportMarker);
+            }
+
+            onVRSelect(controller) {
+                // VRコントローラーのレイキャスト判定
+                const tempMatrix = new THREE.Matrix4();
+                tempMatrix.identity().extractRotation(controller.matrixWorld);
+                this.vrRaycaster.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+                this.vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+
+                const intersects = this.vrRaycaster.intersectObjects(this.raycastIntersectObjects);
+                if (intersects.length > 0) {
+                    const hit = intersects[0];
+                    if (hit.object.userData && hit.object.userData.spotKey) {
+                        this.openSpotModal(hit.object.userData.spotKey);
+                        return;
+                    }
+                }
+
+                // 地面へのテレポート移動
+                const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+                const target = new THREE.Vector3();
+                if (this.vrRaycaster.ray.intersectPlane(groundPlane, target)) {
+                    this.playerRig.position.x = target.x;
+                    this.playerRig.position.z = target.z;
+                }
+            }
+
+            /* -------------------------------------------------------------
+             * 6. 入力イベント (PC Keyboard / Mouse / Mobile Touch)
+             * ------------------------------------------------------------- */
+            setupKeyboardMouseInputs() {
+                window.addEventListener('keydown', (e) => {
+                    switch (e.code) {
+                        case 'KeyW': case 'ArrowUp': this.moveDirection.forward = true; break;
+                        case 'KeyS': case 'ArrowDown': this.moveDirection.backward = true; break;
+                        case 'KeyA': case 'ArrowLeft': this.moveDirection.left = true; break;
+                        case 'KeyD': case 'ArrowRight': this.moveDirection.right = true; break;
+                        case 'Space': this.moveDirection.up = true; break;
+                        case 'ShiftLeft': case 'ShiftRight': this.moveSpeed = 24.0; break;
+                        case 'KeyE': this.interactNearestSpot(); break;
+                    }
+                });
+
+                window.addEventListener('keyup', (e) => {
+                    switch (e.code) {
+                        case 'KeyW': case 'ArrowUp': this.moveDirection.forward = false; break;
+                        case 'KeyS': case 'ArrowDown': this.moveDirection.backward = false; break;
+                        case 'KeyA': case 'ArrowLeft': this.moveDirection.left = false; break;
+                        case 'KeyD': case 'ArrowRight': this.moveDirection.right = false; break;
+                        case 'Space': this.moveDirection.up = false; break;
+                        case 'ShiftLeft': case 'ShiftRight': this.moveSpeed = 12.0; break;
+                    }
+                });
+
+                // Mouse look
+                let isMouseDown = false;
+                let prevMouse = { x: 0, y: 0 };
+
+                this.canvas.addEventListener('mousedown', (e) => {
+                    isMouseDown = true;
+                    prevMouse = { x: e.clientX, y: e.clientY };
+                });
+
+                window.addEventListener('mouseup', () => { isMouseDown = false; });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (isMouseDown && !this.renderer.xr.isPresenting) {
+                        const dx = e.clientX - prevMouse.x;
+                        const dy = e.clientY - prevMouse.y;
+                        prevMouse = { x: e.clientX, y: e.clientY };
+
+                        this.playerRig.rotation.y -= dx * this.lookSpeed;
+                        this.camera.rotation.x = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, this.camera.rotation.x - dy * this.lookSpeed));
+                    }
+                });
+
+                // マウスクリックでスポットマーカーを操作
+                this.canvas.addEventListener('click', (e) => {
+                    const mouse = new THREE.Vector2(
+                        (e.clientX / window.innerWidth) * 2 - 1,
+                        -(e.clientY / window.innerHeight) * 2 + 1
+                    );
+                    const raycaster = new THREE.Raycaster();
+                    raycaster.setFromCamera(mouse, this.camera);
+                    const hits = raycaster.intersectObjects(this.spotMarkers);
+                    if (hits.length > 0) {
+                        const spotKey = hits[0].object.userData.spotKey;
+                        this.openSpotModal(spotKey);
+                    }
+                });
+            }
+
+            setupTouchJoystick() {
+                const zone = document.getElementById('joystick-zone');
+                const knob = document.getElementById('joystick-knob');
+                let touchId = null;
+                let center = { x: 0, y: 0 };
+
+                zone.addEventListener('touchstart', (e) => {
+                    const touch = e.changedTouches[0];
+                    touchId = touch.identifier;
+                    const rect = zone.getBoundingClientRect();
+                    center = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+                });
+
+                zone.addEventListener('touchmove', (e) => {
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        const touch = e.changedTouches[i];
+                        if (touch.identifier === touchId) {
+                            const dx = touch.clientX - center.x;
+                            const dy = touch.clientY - center.y;
+                            const dist = Math.min(45, Math.hypot(dx, dy));
+                            const angle = Math.atan2(dy, dx);
+
+                            const knobX = Math.cos(angle) * dist;
+                            const knobY = Math.sin(angle) * dist;
+                            knob.style.transform = `translate(${knobX}px, ${knobY}px)`;
+
+                            this.touchMove.x = knobX / 45;
+                            this.touchMove.y = knobY / 45;
+                        }
+                    }
+                });
+
+                const resetTouch = (e) => {
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        if (e.changedTouches[i].identifier === touchId) {
+                            touchId = null;
+                            knob.style.transform = 'translate(0, 0)';
+                            this.touchMove = { x: 0, y: 0 };
+                        }
+                    }
+                };
+                zone.addEventListener('touchend', resetTouch);
+                zone.addEventListener('touchcancel', resetTouch);
+            }
+
+            setupUIEvents() {
+                // スタート画面
+                document.getElementById('btn-start').addEventListener('click', () => {
+                    audioEngine.init();
+                    const overlay = document.getElementById('start-overlay');
+                    overlay.style.opacity = '0';
+                    setTimeout(() => overlay.style.display = 'none', 800);
+                });
+
+                // 音声トグル
+                document.getElementById('btn-audio-toggle').addEventListener('click', () => {
+                    audioEngine.init();
+                    const isMuted = !audioEngine.toggleMute();
+                    const btn = document.getElementById('btn-audio-toggle');
+                    const icon = document.getElementById('audio-icon');
+                    const text = document.getElementById('audio-text');
+                    if (isMuted) {
+                        btn.classList.add('muted');
+                        icon.textContent = '🔇';
+                        text.textContent = '時代音（OFF）';
+                    } else {
+                        btn.classList.remove('muted');
+                        icon.textContent = '🔊';
+                        text.textContent = '時代音・雅楽（ON）';
+                    }
+                });
+
+                // 時間帯（昼・夕景・夜「盆山」）切り替え
+                document.getElementById('btn-day').addEventListener('click', () => this.setEnvironment('day'));
+                document.getElementById('btn-sunset').addEventListener('click', () => this.setEnvironment('sunset'));
+                document.getElementById('btn-night').addEventListener('click', () => this.setEnvironment('night'));
+
+                // スポットワープボタン
+                document.querySelectorAll('.loc-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const locKey = e.currentTarget.getAttribute('data-loc');
+                        this.warpToSpot(locKey);
+                    });
+                });
+
+                // モーダル閉じる
+                document.getElementById('spot-close-btn').addEventListener('click', () => {
+                    document.getElementById('spot-modal').classList.remove('active');
+                    if (window.speechSynthesis) window.speechSynthesis.cancel();
+                });
+
+                // 音声読み上げ
+                document.getElementById('spot-speak-btn').addEventListener('click', () => {
+                    this.speakCurrentSpot();
+                });
+            }
+
+            /* -------------------------------------------------------------
+             * 7. 環境演出（昼・夕・夜「信長の盆山祭」）
+             * ------------------------------------------------------------- */
+            setEnvironment(mode) {
+                this.currentEnv = mode;
+                document.querySelectorAll('.env-btn').forEach(b => b.classList.remove('active'));
+                document.getElementById(`btn-${mode}`).classList.add('active');
+
+                if (mode === 'day') {
+                    this.scene.background = new THREE.Color(0x8ecae6);
+                    this.scene.fog.color = new THREE.Color(0x8ecae6);
+                    if (this.skyDome) this.skyDome.material.color.setHex(0x64b5f6);
+                    if (this.mountains) this.mountains.material.color.setHex(0x1e3a5f);
+                    this.hemiLight.color.setHex(0xfff8e7);
+                    this.hemiLight.intensity = 0.95;
+                    this.sunLight.color.setHex(0xfffaed);
+                    this.sunLight.intensity = 1.5;
+                    this.sunLight.position.set(120, 180, 100);
+                    this.lanternMeshes.forEach(m => m.material.emissiveIntensity = 0);
+                    this.lanternLights.forEach(l => l.intensity = 0);
+                    audioEngine.setNightMode(false);
+                } else if (mode === 'sunset') {
+                    this.scene.background = new THREE.Color(0xd97736);
+                    this.scene.fog.color = new THREE.Color(0xd97736);
+                    if (this.skyDome) this.skyDome.material.color.setHex(0xd97736);
+                    if (this.mountains) this.mountains.material.color.setHex(0x451a03);
+                    this.hemiLight.color.setHex(0xfcd34d);
+                    this.hemiLight.intensity = 0.65;
+                    this.sunLight.color.setHex(0xf97316);
+                    this.sunLight.intensity = 1.3;
+                    this.sunLight.position.set(220, 45, 80);
+                    this.lanternMeshes.forEach(m => m.material.emissiveIntensity = 0.5);
+                    this.lanternLights.forEach(l => l.intensity = 1.0);
+                    audioEngine.setNightMode(false);
+                } else if (mode === 'night') {
+                    // 信長公の「盆山」ライトアップ！
+                    this.scene.background = new THREE.Color(0x060814);
+                    this.scene.fog.color = new THREE.Color(0x060814);
+                    if (this.skyDome) this.skyDome.material.color.setHex(0x060814);
+                    if (this.mountains) this.mountains.material.color.setHex(0x0f172a);
+                    this.hemiLight.color.setHex(0x1e293b);
+                    this.hemiLight.intensity = 0.25;
+                    this.sunLight.color.setHex(0x38bdf8); // 青白い月光
+                    this.sunLight.intensity = 0.35;
+                    this.sunLight.position.set(-80, 140, -100);
+
+                    // 提灯の光を一斉点灯！
+                    this.lanternMeshes.forEach(m => m.material.emissiveIntensity = 1.8);
+                    this.lanternLights.forEach(l => l.intensity = 2.5);
+                    audioEngine.setNightMode(true);
+                }
+            }
+
+            warpToSpot(locKey) {
+                const spot = HISTORICAL_SPOTS[locKey];
+                if (!spot) return;
+
+                this.currentSpot = locKey;
+                document.querySelectorAll('.loc-btn').forEach(b => b.classList.remove('active'));
+                const targetBtn = document.querySelector(`.loc-btn[data-loc="${locKey}"]`);
+                if (targetBtn) targetBtn.classList.add('active');
+
+                // ポジション移動
+                this.playerRig.position.set(spot.pos[0], spot.pos[1], spot.pos[2]);
+
+                // 視点を正確に向ける (水平角はplayerRig、上下チルトはcamera)
+                const dx = spot.lookAt[0] - spot.pos[0];
+                const dy = spot.lookAt[1] - spot.pos[1];
+                const dz = spot.lookAt[2] - spot.pos[2];
+                const horizDist = Math.hypot(dx, dz);
+
+                this.playerRig.rotation.set(0, Math.atan2(-dx, -dz), 0);
+                this.camera.rotation.set(Math.atan2(dy, horizDist), 0, 0);
+
+                this.openSpotModal(locKey);
+            }
+
+            interactNearestSpot() {
+                let nearest = null;
+                let minDist = 15;
+                this.spotMarkers.forEach(m => {
+                    const dist = this.playerRig.position.distanceTo(m.position);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        nearest = m.userData.spotKey;
+                    }
+                });
+                if (nearest) {
+                    this.openSpotModal(nearest);
+                }
+            }
+
+            openSpotModal(spotKey) {
+                const spot = HISTORICAL_SPOTS[spotKey];
+                if (!spot) return;
+
+                document.getElementById('spot-modal-title').textContent = spot.title;
+                document.getElementById('spot-modal-quote').textContent = spot.quote;
+                document.getElementById('spot-modal-desc').innerHTML = spot.desc;
+                document.getElementById('spot-modal').classList.add('active');
+            }
+
+            speakCurrentSpot() {
+                if (!window.speechSynthesis) {
+                    alert('お使いのブラウザは音声読み上げに対応していません。');
+                    return;
+                }
+                window.speechSynthesis.cancel();
+                const title = document.getElementById('spot-modal-title').textContent;
+                const quote = document.getElementById('spot-modal-quote').textContent;
+                const desc = document.getElementById('spot-modal-desc').textContent;
+
+                const textToSpeak = `${title}。${quote}。${desc}`;
+                const utterance = new SpeechSynthesisUtterance(textToSpeak);
+                utterance.lang = 'ja-JP';
+                utterance.rate = 1.0;
+                window.speechSynthesis.speak(utterance);
+            }
+
+            onWindowResize() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            /* -------------------------------------------------------------
+             * 8. メインレンダーループ (Animation & Movement)
+             * ------------------------------------------------------------- */
+            render() {
+                const delta = Math.min(this.clock.getDelta(), 0.1);
+                const time = this.clock.getElapsedTime();
+
+                // 船の穏やかな揺れ
+                this.ships.forEach(s => {
+                    s.position.y = Math.sin(time * 1.5) * 0.15;
+                    s.rotation.z = Math.sin(time * 0.8) * 0.03;
+                });
+
+                // スポットマーカーの浮遊と回転
+                this.spotMarkers.forEach(m => {
+                    m.rotation.y += delta * 1.5;
+                    m.position.y += Math.sin(time * 3.0) * 0.003;
+                });
+
+                // プレイヤー移動処理（PC & Mobile）
+                if (!this.renderer.xr.isPresenting) {
+                    this.velocity.set(0, 0, 0);
+
+                    // PC Keyboard
+                    if (this.moveDirection.forward) this.velocity.z -= 1;
+                    if (this.moveDirection.backward) this.velocity.z += 1;
+                    if (this.moveDirection.left) this.velocity.x -= 1;
+                    if (this.moveDirection.right) this.velocity.x += 1;
+                    if (this.moveDirection.up) this.velocity.y += 1;
+
+                    // Mobile Joystick
+                    if (this.touchMove.x !== 0 || this.touchMove.y !== 0) {
+                        this.velocity.x += this.touchMove.x;
+                        this.velocity.z += this.touchMove.y;
+                    }
+
+                    if (this.velocity.lengthSq() > 0) {
+                        this.velocity.normalize();
+                        this.velocity.applyEuler(new THREE.Euler(0, this.playerRig.rotation.y, 0));
+
+                        const moveDist = this.moveSpeed * delta;
+                        this.playerRig.position.addScaledVector(this.velocity, moveDist);
+
+                        // 足音再生
+                        if (Math.floor(time * 4) % 2 === 0) {
+                            audioEngine.playFootstep();
+                        }
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Initialize World
+        window.addEventListener('DOMContentLoaded', () => {
+            const world = new AzuchiCastleWorld();
+            world.init();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "azuchi-castle-vr",
+  "version": "1.0.0",
+  "description": "幻の名城 蘇る安土城 VR - 織田信長が築いた天正の奇跡 (WebXR / Three.js)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test_c2_coverage.js",
+    "test:c2": "node test_c2_coverage.js",
+    "test:e2e": "node test_chrome_cdp.js"
+  },
+  "keywords": [
+    "threejs",
+    "webxr",
+    "vr",
+    "azuchi-castle",
+    "history",
+    "oda-nobunaga"
+  ],
+  "author": "Antigravity",
+  "license": "MIT"
+}
